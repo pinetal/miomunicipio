@@ -33,7 +33,7 @@ if ($mmMissing) {
 require dirname(__DIR__) . '/src/bootstrap.php';
 
 $router = new Router();
-foreach (['pages', 'auth', 'reports', 'proposals', 'foia', 'data', 'admin'] as $mod) {
+foreach (['pages', 'auth', 'reports', 'proposals', 'foia', 'data', 'admin', 'cron'] as $mod) {
     require MM_ROOT . '/src/routes/' . $mod . '.php';
 }
 

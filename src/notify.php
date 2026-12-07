@@ -73,7 +73,7 @@ function comments_for(string $entity, int $id): array
 {
     return Database::all(
         'SELECT c.*, u.name AS user_name, u.role AS user_role FROM comments c JOIN users u ON u.id = c.user_id
-         WHERE c.entity = ? AND c.entity_id = ? AND (c.hidden = 0 OR ? = 1) ORDER BY c.created_at',
-        [$entity, $id, is_staff() ? 1 : 0]
+         WHERE c.entity = ? AND c.entity_id = ?' . (is_staff() ? '' : ' AND c.hidden = 0') . ' ORDER BY c.created_at',
+        [$entity, $id]
     );
 }

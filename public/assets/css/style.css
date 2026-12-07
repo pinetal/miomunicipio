@@ -267,3 +267,26 @@ details.card summary { cursor: pointer; }
   .site-header, .site-footer, .detail-side, .flag-box { display: none; }
   .detail { display: block; }
 }
+
+/* ---------- Argomenti a favore e contro ---------- */
+.args { display: grid; grid-template-columns: 1fr 1fr; gap: 1.25rem; margin-bottom: 1rem; }
+@media (max-width: 700px) { .args { grid-template-columns: 1fr; } }
+.args-col h3 { font-size: 1.05rem; padding-bottom: .4rem; border-bottom: 3px solid; }
+.args-pro h3 { border-color: var(--green); }
+.args-contro h3 { border-color: var(--red); }
+.arg { background: #fbfaf6; border: 1px solid var(--line); border-radius: 10px; padding: .75rem .9rem; margin-bottom: .6rem; }
+.args-pro .arg { border-left: 4px solid #8fd1a5; }
+.args-contro .arg { border-left: 4px solid #eba3a3; }
+.arg p { margin: 0 0 .5rem; }
+.arg.is-hidden { opacity: .5; }
+.arg-meta { display: flex; gap: .7rem; align-items: center; flex-wrap: wrap; }
+.arg-form { border-top: 1px solid var(--line); padding-top: 1rem; }
+
+/* ---------- FOIA: richieste multiple e corrispondenza ---------- */
+.multi-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: .35rem .9rem; max-height: 280px; overflow: auto; padding: .6rem; border: 1px solid var(--line); border-radius: 9px; background: #fff; margin-top: .5rem; }
+.message { border-top: 1px solid var(--line); padding: .9rem 0; }
+.message:first-of-type { border-top: 0; padding-top: 0; }
+.message-in { border-left: 4px solid var(--green); padding-left: .9rem; }
+.message.is-private { background: #fbfaf6; }
+.attachments { list-style: none; padding: 0; margin: .5rem 0; }
+.attachments li { margin-bottom: .3rem; }

@@ -7,6 +7,17 @@
 
     <fieldset>
       <legend>1. A chi chiedi?</legend>
+      <label class="check"><input type="checkbox" name="multi" value="1" data-foia-multi<?= old('multi') ? ' checked' : '' ?>>
+        <span><strong>Stessa richiesta a più Comuni</strong> – utile per confrontare come rispondono (es. gli stessi dati in tutta la provincia)</span></label>
+      <div data-foia-multibox hidden>
+        <label class="check"><input type="checkbox" data-foia-all> <span><em>Seleziona tutti</em></span></label>
+        <div class="multi-grid">
+          <?php foreach ($comuni as $c): ?>
+            <label class="check"><input type="checkbox" name="comuni[]" value="<?= (int)$c['id'] ?>"> <span><?= e($c['name']) ?></span></label>
+          <?php endforeach; ?>
+        </div>
+      </div>
+      <div data-foia-single class="stack">
       <label>Comune
         <select name="comune_id" data-foia-comune>
           <option value="">Un altro ente (scrivi sotto)</option>
@@ -14,6 +25,7 @@
         </select></label>
       <label data-foia-ente>Altro ente
         <input type="text" name="ente" placeholder="es. ASL AL, Provincia di Alessandria, Regione Piemonte" value="<?= e(old('ente')) ?>"></label>
+      </div>
     </fieldset>
 
     <fieldset>

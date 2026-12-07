@@ -9,12 +9,12 @@
           <th rowspan="2">Comune</th>
           <th colspan="4" class="group">Segnalazioni</th>
           <th colspan="3" class="group">Accesso civico (FOIA)</th>
-          <th colspan="2" class="group">Proposte</th>
+          <th colspan="3" class="group">Proposte e petizioni</th>
         </tr>
         <tr>
           <th>Inoltrate</th><th>Con risposta</th><th>Tempo medio di risposta</th><th>Senza risposta da oltre <?= (int)config('rules.report_overdue_days', 30) ?> gg</th>
           <th>Richieste</th><th>Accolte (anche in parte)</th><th>Termine scaduto</th>
-          <th>Consegnate</th><th>Con risposta</th>
+          <th>Consegnate</th><th>Con risposta</th><th>Petizioni oltre il termine</th>
         </tr>
       </thead>
       <tbody>
@@ -30,9 +30,10 @@
           <td class="<?= $f['overdue'] ? 'text-red' : '' ?>"><?= $f['overdue'] ?></td>
           <td><?= $p['delivered'] ?></td>
           <td><?= $p['answered'] ?></td>
+          <td class="<?= $p['overdue'] ? 'text-red' : '' ?>"><?= $p['overdue'] ?></td>
         </tr>
         <?php endforeach; ?>
-        <?php if (!$rows): ?><tr><td colspan="10" class="muted">Nessun Comune configurato.</td></tr><?php endif; ?>
+        <?php if (!$rows): ?><tr><td colspan="11" class="muted">Nessun Comune configurato.</td></tr><?php endif; ?>
       </tbody>
     </table>
   </div>

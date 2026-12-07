@@ -7,8 +7,8 @@ MioMunicipio è un sito indipendente, pensato per essere gestito da un'associazi
 | Sezione | Cosa fa |
 |---|---|
 | **Segnalazioni** | Il cittadino segnala un problema (buca, lampione, rifiuti, barriera architettonica…) con mappa e foto. Un moderatore verifica e inoltra via email all'indirizzo ufficiale del Comune. Cronologia pubblica, "Anch'io", commenti, chiusura quando il problema è risolto. |
-| **Proposte** | Idee dei cittadini con discussione e raccolta di sostegni da utenti con email verificata. Al raggiungimento della soglia la proposta viene consegnata via PEC al Comune e la risposta pubblicata. |
-| **Accesso civico (FOIA)** | Procedura guidata che genera una richiesta di accesso civico generalizzato (art. 5, c. 2, d.lgs. 33/2013) formalmente corretta, scadenzario (30 giorni, riesame 20 giorni), lettera di riesame pronta e **registro pubblico** di richieste ed esiti, senza dati personali. Assistente AI facoltativo. |
+| **Proposte e petizioni** | Idee dei cittadini con argomenti a favore e contro votabili, discussione e raccolta di sostegni da utenti con email verificata. Al raggiungimento della soglia la proposta viene consegnata via PEC al Comune e la risposta pubblicata. Dove è configurato lo Statuto comunale, **petizioni formali** (art. 8 TUEL) con elenco dei firmatari consenzienti, documento formale e termine di risposta. |
+| **Accesso civico (FOIA)** | Procedura guidata che genera una richiesta di accesso civico generalizzato (art. 5, c. 2, d.lgs. 33/2013) formalmente corretta, scadenzario (30 giorni, riesame 20 giorni), lettera di riesame pronta e **registro pubblico** di richieste ed esiti, senza dati personali. **Richieste multiple** a più Comuni con tabella di confronto. **Invio dalla piattaforma** facoltativo, sul modello di Alaveteli: le risposte degli enti, con gli allegati, vengono lette da una casella IMAP e collegate alla richiesta. Assistente AI facoltativo. |
 | **Trasparenza** | Cruscotto per Comune: segnalazioni inoltrate e con risposta, tempo medio di risposta, richieste rimaste senza esito, FOIA accolte e scadute. |
 | **Dati aperti** | Esportazione in GeoJSON e CSV con licenza CC BY 4.0. |
 
@@ -58,7 +58,8 @@ templates/         pagine HTML (PHP semplice)
 config/            configurazione
 data/              database SQLite e log (non accessibile dal web)
 docs/              documentazione
-tests/e2e.py       test end-to-end di tutti i flussi
+bin/cron.php       attività periodiche (risposte FOIA via email, promemoria)
+tests/             test end-to-end (e2e.py, e2e_v2.py)
 bin/router.php     router per il server di sviluppo di PHP
 ```
 

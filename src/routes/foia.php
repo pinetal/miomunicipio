@@ -4,8 +4,38 @@ declare(strict_types=1);
 /**
  * Accesso civico generalizzato (FOIA italiano, art. 5 c. 2 d.lgs. 33/2013).
  * La piattaforma prepara la richiesta; il cittadino la invia con la propria
- * email o PEC e ne registra l'esito nel registro pubblico.
+ * email o PEC (oppure la piattaforma la invia per suo conto, se è configurata
+ * una casella dedicata) e l'esito resta nel registro pubblico.
  */
+
+/** La piattaforma può inviare le richieste e raccogliere le risposte? */
+function foia_platform_enabled(): bool
+{
+    return filter_var((string)config('foia_mailbox.address', ''), FILTER_VALIDATE_EMAIL) !== false;
+}
+
+/** Codice che identifica la richiesta nelle email: FOIA-<id>-<token>. */
+function foia_ref(array $f): string
+{
+    return 'FOIA-' . $f['id'] . '-' . substr((string)$f['mail_token'], 0, 8);
+}
+
+/** Indirizzo a cui l'ente deve rispondere. */
+function foia_reply_address(array $f): string
+{
+    $addr = (string)config('foia_mailbox.address');
+    if (config('foia_mailbox.plus_addressing')) {
+        [$local, $domain] = explode('@', $addr, 2);
+        return $local . '+' . strtolower(foia_ref($f)) . '@' . $domain;
+    }
+    return $addr;
+}
+
+/** Indirizzo dell'ente per l'invio dalla piattaforma (preferibilmente email ordinaria). */
+function foia_target_address(array $f): ?string
+{
+    return $f['email_foia'] ?: ($f['pec'] ?: null);
+}
 
 function foia_or_404(int $id, bool $ownerOnly = false): array
 {
@@ -49,10 +79,17 @@ function foia_recipient(array $f): string
     return $f['comune_id'] ? 'Comune di ' . $f['comune'] : $f['ente'];
 }
 
-function foia_letter(array $f, array $u, string $type = 'richiesta'): string
+function foia_letter(array $f, array $u, string $type = 'richiesta', bool $platform = false): string
 {
     $ente = foia_recipient($f);
-    $contact = $f['contact'] ?: $u['email'];
+    $contact = $platform ? foia_reply_address($f) : ($f['contact'] ?: $u['email']);
+    $closing = $platform
+        ? "Data: " . fmt_date(today()) . "\n" . $u['name'] . "\n\n"
+          . "Richiesta trasmessa tramite la piattaforma civica " . config('site.name') . " per conto del richiedente. "
+          . "Per ogni comunicazione si prega di rispondere a questo messaggio mantenendo nell'oggetto il riferimento ["
+          . foia_ref($f) . "]. Il richiedente è disponibile a fornire copia del proprio documento d'identità qualora "
+          . "l'amministrazione la ritenga necessaria.\n"
+        : null;
     $formati = [
         'elettronico' => 'in formato elettronico, preferibilmente aperto e rielaborabile (ad es. CSV, ODS, PDF testuale), all\'indirizzo sopra indicato',
         'copia' => 'in copia cartacea, previo rimborso del solo costo di riproduzione',
@@ -75,9 +112,9 @@ function foia_letter(array $f, array $u, string $type = 'richiesta'): string
             . "il riesame della richiesta ai sensi dell'art. 5, comma 7, del d.lgs. 33/2013, e che la S.V. si pronunci con provvedimento motivato entro il termine di venti giorni.\n\n"
             . "Si ricorda che il diniego, anche parziale, è ammesso solo nei casi e nei limiti stabiliti dall'art. 5-bis del d.lgs. 33/2013 e deve essere adeguatamente motivato; ove i documenti contengano dati personali di terzi, si chiede in subordine l'accesso parziale con l'oscuramento di tali dati (art. 5-bis, comma 4).\n\n"
             . "Si richiamano integralmente i dati e i documenti indicati nella richiesta originaria:\n\n{$f['body']}\n\n"
-            . "Luogo e data ____________________\n\nFirma ____________________\n\n"
+            . ($closing ?? "Luogo e data ____________________\n\nFirma ____________________\n\n"
             . "Allegati: copia della richiesta originaria" . ($f['status'] !== 'inviata' && $f['status'] !== 'riesame' ? ' e del provvedimento ricevuto' : '')
-            . "; copia del documento d'identità (non necessaria se l'istanza è inviata dalla propria PEC o firmata digitalmente).\n";
+            . "; copia del documento d'identità (non necessaria se l'istanza è inviata dalla propria PEC o firmata digitalmente).\n");
     }
     return "Spett.le $ente\nUfficio che detiene i dati / Ufficio Relazioni con il Pubblico\n\n"
         . "OGGETTO: Richiesta di accesso civico generalizzato ai sensi dell'art. 5, comma 2, del d.lgs. 14 marzo 2013, n. 33 – {$f['subject']}\n\n"
@@ -91,8 +128,8 @@ function foia_letter(array $f, array $u, string $type = 'richiesta'): string
         . "- il procedimento deve concludersi con provvedimento espresso e motivato entro trenta giorni dalla presentazione dell'istanza (art. 5, comma 6);\n"
         . "- il rilascio di dati o documenti in formato elettronico è gratuito, salvo il rimborso del costo effettivamente sostenuto e documentato per la riproduzione su supporti materiali (art. 5, comma 4);\n"
         . "- la richiesta non richiede motivazione (art. 5, comma 3).\n\n"
-        . "Luogo e data ____________________\n\nFirma ____________________\n\n"
-        . "Allegato: copia del documento d'identità (non necessaria se la richiesta è inviata dalla propria PEC o firmata digitalmente).\n";
+        . ($closing ?? "Luogo e data ____________________\n\nFirma ____________________\n\n"
+        . "Allegato: copia del documento d'identità (non necessaria se la richiesta è inviata dalla propria PEC o firmata digitalmente).\n");
 }
 
 $router->get('/foia', function () {
@@ -106,7 +143,14 @@ $router->get('/foia', function () {
     $pg = paginate($total, 25);
     $items = Database::all("SELECT f.*, c.name AS comune FROM foia f LEFT JOIN comuni c ON c.id = f.comune_id
         WHERE $where ORDER BY COALESCE(f.sent_at, f.created_at) DESC LIMIT {$pg['limit']} OFFSET {$pg['offset']}", $params);
-    view('foia/index', ['title' => 'Accesso civico (FOIA)', 'items' => $items, 'pg' => $pg, 'total' => $total, 'comuni' => comuni_active()]);
+    $batches = Database::all("SELECT b.*, COUNT(f.id) AS n,
+            SUM(CASE WHEN f.status IN ('accolta','parziale','riesame_ok') THEN 1 ELSE 0 END) AS ok
+        FROM foia_batches b JOIN foia f ON f.batch_id = b.id
+        WHERE b.is_public = 1 GROUP BY b.id, b.user_id, b.subject, b.body, b.is_public, b.created_at
+        HAVING SUM(CASE WHEN f.status <> 'bozza' THEN 1 ELSE 0 END) > 0
+        ORDER BY b.created_at DESC LIMIT 10");
+    view('foia/index', ['title' => 'Accesso civico (FOIA)', 'items' => $items, 'pg' => $pg, 'total' => $total,
+        'comuni' => comuni_active(), 'batches' => $batches]);
 });
 
 $router->get('/foia/nuova', function () {
@@ -144,7 +188,18 @@ $router->post('/foia/nuova', function () {
     $comune = (int)input('comune_id');
     $ente = input('ente');
     $errors = [];
-    if ($comune > 0) {
+    $multi = [];
+    if (!empty($_POST['multi'])) {
+        $ids = array_map('intval', (array)($_POST['comuni'] ?? []));
+        foreach (comuni_active() as $c) {
+            if (in_array((int)$c['id'], $ids, true)) {
+                $multi[(int)$c['id']] = $c;
+            }
+        }
+        if (count($multi) < 2) {
+            $errors[] = 'Per una richiesta multipla scegli almeno due Comuni.';
+        }
+    } elseif ($comune > 0) {
         $c = Database::one('SELECT * FROM comuni WHERE id = ? AND active = 1', [$comune]);
         if (!$c) {
             $errors[] = "Scegli l'ente destinatario.";
@@ -173,10 +228,26 @@ $router->post('/foia/nuova', function () {
         }
         redirect('foia/nuova');
     }
+    $public = empty($_POST['private']) ? 1 : 0;
+    if ($multi) {
+        $batch = Database::insert('foia_batches', ['user_id' => $u['id'], 'subject' => $subject, 'body' => $body,
+            'is_public' => $public, 'created_at' => now()]);
+        foreach ($multi as $cid => $c) {
+            Database::insert('foia', [
+                'user_id' => $u['id'], 'comune_id' => $cid, 'ente' => 'Comune di ' . $c['name'], 'subject' => $subject,
+                'body' => $body, 'contact' => $contact, 'format' => $format, 'status' => 'bozza', 'batch_id' => $batch,
+                'mail_token' => bin2hex(random_bytes(12)), 'is_public' => $public, 'created_at' => now(), 'updated_at' => now(),
+            ]);
+        }
+        clear_old();
+        flash('success', 'Richiesta multipla preparata per ' . count($multi) . ' Comuni.');
+        redirect('foia/campagne/' . $batch);
+    }
     $id = Database::insert('foia', [
         'user_id' => $u['id'], 'comune_id' => $comune ?: null, 'ente' => $ente, 'subject' => $subject,
         'body' => $body, 'contact' => $contact, 'format' => $format, 'status' => 'bozza',
-        'is_public' => empty($_POST['private']) ? 1 : 0, 'created_at' => now(), 'updated_at' => now(),
+        'mail_token' => bin2hex(random_bytes(12)),
+        'is_public' => $public, 'created_at' => now(), 'updated_at' => now(),
     ]);
     clear_old();
     flash('success', 'Richiesta preparata. Ora inviala all\'ente e poi segna qui la data di invio.');
@@ -192,6 +263,11 @@ $router->get('/foia/{id}', function (int $id) {
         'riesame' => $f['mine'] && in_array($f['status'], ['inviata', 'respinta', 'parziale', 'riesame'], true) ? foia_letter($f, $u, 'riesame') : null,
         'updates' => Database::all('SELECT * FROM foia_updates WHERE foia_id = ? ORDER BY id', [$id]),
         'deadline' => foia_deadline($f),
+        'messages' => Database::all('SELECT * FROM foia_messages WHERE foia_id = ?'
+            . ($f['mine'] || is_staff() ? '' : ' AND hidden = 0') . ' ORDER BY id', [$id]),
+        'batch' => $f['batch_id'] ? Database::one('SELECT * FROM foia_batches WHERE id = ?', [$f['batch_id']]) : null,
+        'platform' => foia_platform_enabled(),
+        'target' => foia_target_address($f),
     ]);
 });
 
@@ -283,4 +359,165 @@ $router->post('/foia/{id}/elimina', function (int $id) {
     Database::q('DELETE FROM foia WHERE id = ?', [$id]);
     flash('success', 'Bozza eliminata.');
     redirect('profilo');
+});
+
+
+/* ---------- Invio dalla piattaforma ---------- */
+
+/**
+ * Invia la richiesta (o il riesame) all'ente dall'indirizzo della piattaforma.
+ * Restituisce un messaggio di errore oppure null se l'invio è riuscito.
+ */
+function foia_send_via_platform(array $f, array $u, string $type = 'richiesta'): ?string
+{
+    if (!foia_platform_enabled()) {
+        return "L'invio dalla piattaforma non è attivo.";
+    }
+    $to = foia_target_address($f);
+    if (!$to) {
+        return "Per questo ente non c'è un indirizzo email: inviala tu dalla tua PEC.";
+    }
+    if (!$f['mail_token']) {
+        $f['mail_token'] = bin2hex(random_bytes(12));
+        Database::update('foia', ['mail_token' => $f['mail_token']], 'id = ?', [$f['id']]);
+    }
+    $ref = foia_ref($f);
+    $subject = ($type === 'riesame' ? 'Richiesta di riesame (accesso civico generalizzato) – ' : 'Richiesta di accesso civico generalizzato – ')
+        . $f['subject'] . " [$ref]";
+    $body = foia_letter($f, $u, $type, true);
+    $ok = Mailer::send($to, $subject, $body, foia_reply_address($f), [
+        'from_name' => $u['name'] . ' tramite ' . config('site.name'),
+        'headers' => ['X-MM-Ref' => $ref],
+    ]);
+    if (!$ok) {
+        return "Invio non riuscito: riprova più tardi o inviala tu dalla tua PEC.";
+    }
+    Database::insert('foia_messages', ['foia_id' => $f['id'], 'direction' => 'out', 'from_addr' => (string)config('mail.from'),
+        'subject' => $subject, 'body' => $body, 'hidden' => 1, 'created_at' => now()]);
+    // copia per il richiedente
+    notify_user((int)$f['user_id'], 'Copia della tua richiesta inviata a ' . foia_recipient($f),
+        "abbiamo inviato a $to, per tuo conto, il testo che trovi qui sotto. Le risposte dell'ente arriveranno alla "
+        . "piattaforma: ti avviseremo e le troverai nella scheda della richiesta.\n\n" . abs_url('foia/' . $f['id'])
+        . "\n\n----------\n" . $body);
+    return null;
+}
+
+$router->post('/foia/{id}/invia-piattaforma', function (int $id) {
+    verify_post();
+    $f = foia_or_404($id, true);
+    $u = user();
+    $type = input('tipo') === 'riesame' ? 'riesame' : 'richiesta';
+    if (empty($_POST['autorizzo'])) {
+        flash('error', "Per inviare dalla piattaforma devi autorizzare l'invio a tuo nome.");
+        redirect('foia/' . $id);
+    }
+    if ($type === 'richiesta' && $f['status'] !== 'bozza') {
+        redirect('foia/' . $id);
+    }
+    if ($err = foia_send_via_platform($f, $u, $type)) {
+        flash('error', $err);
+        redirect('foia/' . $id);
+    }
+    if ($type === 'riesame') {
+        Database::update('foia', ['status' => 'riesame', 'updated_at' => now()], 'id = ?', [$id]);
+        Database::insert('foia_updates', ['foia_id' => $id, 'status' => 'riesame',
+            'note' => today() . ' – Richiesta di riesame inviata dalla piattaforma al Responsabile per la trasparenza.', 'created_at' => now()]);
+        flash('success', 'Riesame inviato. Il Responsabile per la trasparenza ha 20 giorni per decidere.');
+    } else {
+        Database::update('foia', ['status' => 'inviata', 'sent_at' => today(), 'via' => 'piattaforma', 'updated_at' => now()], 'id = ?', [$id]);
+        Database::insert('foia_updates', ['foia_id' => $id, 'status' => 'inviata',
+            'note' => 'Richiesta inviata il ' . fmt_date(today()) . ' dalla piattaforma per conto del richiedente.', 'created_at' => now()]);
+        flash('success', "Richiesta inviata. Ti abbiamo mandato una copia via email: l'ente ha 30 giorni per rispondere.");
+    }
+    redirect('foia/' . $id);
+});
+
+/** Pubblica o nasconde un messaggio ricevuto dall'ente (proprietario o staff). */
+$router->post('/foia/messaggi/{id}', function (int $id) {
+    verify_post();
+    $m = Database::one('SELECT * FROM foia_messages WHERE id = ?', [$id]);
+    if (!$m || $m['direction'] !== 'in') {
+        not_found();
+    }
+    $f = foia_or_404((int)$m['foia_id']);
+    if (!$f['mine'] && !is_staff()) {
+        forbidden();
+    }
+    Database::update('foia_messages', ['hidden' => $m['hidden'] ? 0 : 1], 'id = ?', [$id]);
+    flash('success', $m['hidden'] ? 'Messaggio pubblicato nel registro.' : 'Messaggio reso privato.');
+    redirect('foia/' . $f['id'] . '#messaggi');
+});
+
+/* ---------- Richieste multiple ---------- */
+
+function foia_batch_or_404(int $id): array
+{
+    $b = Database::one('SELECT * FROM foia_batches WHERE id = ?', [$id]);
+    if (!$b) {
+        not_found();
+    }
+    $b['mine'] = user() && (int)user()['id'] === (int)$b['user_id'];
+    if (!$b['mine'] && !is_staff() && !$b['is_public']) {
+        not_found();
+    }
+    return $b;
+}
+
+$router->get('/foia/campagne/{id}', function (int $id) {
+    $b = foia_batch_or_404($id);
+    $rows = Database::all("SELECT f.*, c.name AS comune, c.email_foia, c.pec FROM foia f
+        LEFT JOIN comuni c ON c.id = f.comune_id WHERE f.batch_id = ? ORDER BY c.name", [$id]);
+    if (!$b['mine'] && !is_staff()) {
+        $rows = array_values(array_filter($rows, fn($r) => $r['status'] !== 'bozza'));
+        if (!$rows) {
+            not_found();
+        }
+    }
+    $counts = array_count_values(array_column($rows, 'status'));
+    view('foia/batch', ['title' => $b['subject'], 'b' => $b, 'rows' => $rows, 'counts' => $counts,
+        'platform' => foia_platform_enabled()]);
+});
+
+$router->post('/foia/campagne/{id}/invia', function (int $id) {
+    verify_post();
+    $b = foia_batch_or_404($id);
+    if (!$b['mine']) {
+        forbidden();
+    }
+    $u = user();
+    $mode = input('mode');
+    $sent = 0;
+    $skipped = [];
+    $drafts = Database::all("SELECT f.*, c.name AS comune, c.email_foia, c.pec FROM foia f
+        LEFT JOIN comuni c ON c.id = f.comune_id WHERE f.batch_id = ? AND f.status = 'bozza'", [$id]);
+    if ($mode === 'piattaforma') {
+        if (empty($_POST['autorizzo'])) {
+            flash('error', "Per inviare dalla piattaforma devi autorizzare l'invio a tuo nome.");
+            redirect('foia/campagne/' . $id);
+        }
+        foreach ($drafts as $f) {
+            if ($err = foia_send_via_platform($f, $u)) {
+                $skipped[] = $f['comune'];
+                continue;
+            }
+            Database::update('foia', ['status' => 'inviata', 'sent_at' => today(), 'via' => 'piattaforma', 'updated_at' => now()], 'id = ?', [$f['id']]);
+            Database::insert('foia_updates', ['foia_id' => $f['id'], 'status' => 'inviata',
+                'note' => 'Richiesta inviata il ' . fmt_date(today()) . ' dalla piattaforma per conto del richiedente.', 'created_at' => now()]);
+            $sent++;
+        }
+    } else {
+        $d = input('sent_at');
+        if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $d) || $d > today()) {
+            flash('error', 'Indica una data di invio valida.');
+            redirect('foia/campagne/' . $id);
+        }
+        foreach ($drafts as $f) {
+            Database::update('foia', ['status' => 'inviata', 'sent_at' => $d, 'via' => 'cittadino', 'updated_at' => now()], 'id = ?', [$f['id']]);
+            Database::insert('foia_updates', ['foia_id' => $f['id'], 'status' => 'inviata',
+                'note' => 'Richiesta inviata il ' . fmt_date($d) . '.', 'created_at' => now()]);
+            $sent++;
+        }
+    }
+    flash($sent ? 'success' : 'error', "Richieste inviate: $sent." . ($skipped ? ' Non inviate (manca un indirizzo email): ' . implode(', ', $skipped) . '.' : ''));
+    redirect('foia/campagne/' . $id);
 });

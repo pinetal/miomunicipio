@@ -123,7 +123,45 @@ post_max_size = 25M
 
 Inserisci una chiave API di Anthropic in `ai.anthropic_api_key`. Nel modulo FOIA comparirà il pulsante "Scrivi la richiesta per me", che trasforma la domanda del cittadino in oggetto ed elenco puntuale dei documenti. Ogni utente può usarlo al massimo 10 volte l'ora. Il costo dipende dall'uso: imposta un limite di spesa nella console di Anthropic. Ricordati di aggiornare l'informativa privacy (il testo compare già automaticamente quando l'assistente è attivo).
 
-## 9. Backup
+## 9. Petizioni formali
+
+Per ogni Comune, in **Gestione → Comuni**, puoi indicare l'articolo dello Statuto che disciplina le petizioni (es. "art. 12 dello Statuto comunale"), le firme richieste e i giorni entro cui il Comune deve rispondere. Leggi lo Statuto prima di compilare: le regole variano molto (alcuni chiedono la residenza, altri firme autenticate). Se il riferimento è vuoto, nel Comune si possono fare solo proposte. I campi si possono importare anche da CSV (`statuto_rif;petizione_firme;petizione_giorni`).
+
+## 10. Invio delle richieste FOIA dalla piattaforma (facoltativo)
+
+Serve una casella email dedicata, ad esempio `foia@tuodominio.it`, leggibile via IMAP:
+
+```php
+'foia_mailbox' => [
+    'address' => 'foia@tuodominio.it',
+    'plus_addressing' => false,   // true se la casella accetta foia+codice@tuodominio.it
+    'imap_host' => 'imap.tuodominio.it',
+    'imap_port' => 993,
+    'imap_ssl'  => true,
+    'imap_user' => 'foia@tuodominio.it',
+    'imap_pass' => '…',
+],
+```
+
+Le richieste partono dall'indirizzo `mail.from` con il nome del cittadino, e indicano come indirizzo di risposta la casella dedicata. Ogni richiesta ha un codice `[FOIA-numero-codice]` nell'oggetto: le risposte vengono collegate automaticamente (anche senza plus addressing, purché l'ente risponda mantenendo l'oggetto). I messaggi non collegati vengono segnalati agli amministratori.
+
+Le risposte restano private finché il cittadino (o un moderatore) non decide di pubblicarle. Gli allegati ammessi sono documenti, immagini e archivi comuni (pdf, p7m, doc/docx, xls/xlsx, odt/ods, csv, zip…); i file eseguibili vengono scartati.
+
+Attenzione: molte caselle PEC rifiutano i messaggi provenienti da email ordinarie. Per l'invio dalla piattaforma indica per ogni Comune un'**email per l'accesso civico** ordinaria; se c'è solo la PEC, al cittadino viene mostrato un avviso.
+
+Sul piano legale, l'invio da email ordinaria per conto del cittadino è accettato da molti enti, ma alcuni possono chiedere un documento d'identità: il cittadino resta sempre libero di inviare dalla propria PEC.
+
+## 11. Attività periodiche (cron)
+
+Per leggere le risposte e inviare i promemoria delle scadenze, esegui ogni 15-30 minuti:
+
+```
+php /percorso/miomunicipio/bin/cron.php
+```
+
+In Plesk: **Operazioni pianificate** → Esegui uno script PHP. Se l'hosting non lo permette, imposta `'cron_key' => 'una-chiave-lunga'` e fai chiamare periodicamente l'indirizzo `https://tuosito.it/cron?key=una-chiave-lunga` (dal pannello o da un servizio di cron esterno).
+
+## 12. Backup
 
 Salva regolarmente:
 
@@ -131,6 +169,6 @@ Salva regolarmente:
 - `public/uploads/`;
 - `config/config.php`.
 
-## 10. Aggiornamenti
+## 13. Aggiornamenti
 
-Sostituisci i file mantenendo `config/config.php`, `data/` e `public/uploads/`. Le nuove tabelle vengono create automaticamente.
+Fai un backup, poi sostituisci i file mantenendo `config/config.php`, `data/` e `public/uploads/`. Tabelle e colonne nuove vengono create automaticamente alla prima visita, senza perdere i dati esistenti.

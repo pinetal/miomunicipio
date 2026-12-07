@@ -98,6 +98,15 @@ final class Database
             : "(julianday($to) - julianday($from))";
     }
 
+    /** Elenco delle colonne di una tabella. */
+    public static function columns(string $table): array
+    {
+        if (self::$driver === 'mysql') {
+            return array_column(self::all("SHOW COLUMNS FROM $table"), 'Field');
+        }
+        return array_column(self::all("PRAGMA table_info($table)"), 'name');
+    }
+
     private static function migrate(): void
     {
         $pk = self::$driver === 'mysql'
@@ -149,8 +158,52 @@ final class Database
                 user_id INT NULL, reason $text NOT NULL, handled INT NOT NULL DEFAULT 0,
                 created_at DATETIME NOT NULL",
         ];
+        // Tabelle aggiunte nella versione 0.2
+        $tables += [
+            'arguments' => "id $pk, proposal_id INT NOT NULL, user_id INT NOT NULL,
+                side VARCHAR(10) NOT NULL, body $text NOT NULL, hidden INT NOT NULL DEFAULT 0,
+                created_at DATETIME NOT NULL",
+            'argument_votes' => "argument_id INT NOT NULL, user_id INT NOT NULL,
+                created_at DATETIME NOT NULL, PRIMARY KEY (argument_id, user_id)",
+            'foia_batches' => "id $pk, user_id INT NOT NULL, subject $str NOT NULL, body $text NOT NULL,
+                is_public INT NOT NULL DEFAULT 1, created_at DATETIME NOT NULL",
+            'foia_messages' => "id $pk, foia_id INT NOT NULL, direction VARCHAR(5) NOT NULL,
+                from_addr $str NULL, subject $str NULL, body $text NULL, attachments $text NULL,
+                message_id $str NULL, hidden INT NOT NULL DEFAULT 1, created_at DATETIME NOT NULL",
+        ];
         foreach ($tables as $name => $cols) {
             self::$pdo->exec("CREATE TABLE IF NOT EXISTS $name ($cols)$engine");
+        }
+
+        // Colonne aggiunte nella versione 0.2 (aggiornamento automatico delle installazioni esistenti)
+        $columns = [
+            'comuni' => [
+                'statuto_rif' => "$str NULL",
+                'petizione_firme' => 'INT NULL',
+                'petizione_giorni' => 'INT NULL',
+            ],
+            'proposals' => [
+                'kind' => "VARCHAR(20) NOT NULL DEFAULT 'proposta'",
+                'deadline_at' => 'DATE NULL',
+            ],
+            'supports' => [
+                'signed_name' => 'INT NOT NULL DEFAULT 0',
+                'resident' => 'INT NOT NULL DEFAULT 0',
+            ],
+            'foia' => [
+                'batch_id' => 'INT NULL',
+                'via' => 'VARCHAR(20) NULL',
+                'mail_token' => 'VARCHAR(32) NULL',
+                'reminded' => 'INT NOT NULL DEFAULT 0',
+            ],
+        ];
+        foreach ($columns as $table => $cols) {
+            $have = self::columns($table);
+            foreach ($cols as $col => $def) {
+                if (!in_array($col, $have, true)) {
+                    self::$pdo->exec("ALTER TABLE $table ADD COLUMN $col $def");
+                }
+            }
         }
 
         $indexes = [
@@ -159,6 +212,9 @@ final class Database
             'idx_proposals_status' => 'proposals (status)',
             'idx_foia_status' => 'foia (status)',
             'idx_comments_entity' => 'comments (entity, entity_id)',
+            'idx_arguments_proposal' => 'arguments (proposal_id)',
+            'idx_foia_batch' => 'foia (batch_id)',
+            'idx_foia_messages' => 'foia_messages (foia_id)',
         ];
         foreach ($indexes as $idx => $def) {
             try {

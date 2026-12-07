@@ -15,6 +15,15 @@ function config(string $key, $default = null)
     return $v;
 }
 
+function set_setting(string $key, ?string $value): void
+{
+    if (Database::value('SELECT 1 FROM settings WHERE k = ?', [$key])) {
+        Database::q('UPDATE settings SET v = ? WHERE k = ?', [$value, $key]);
+    } else {
+        Database::q('INSERT INTO settings (k, v) VALUES (?, ?)', [$key, $value]);
+    }
+}
+
 function setting(string $key, $default = null)
 {
     static $cache = null;
@@ -51,6 +60,10 @@ function base_url(): string
     if ($cfg !== '') {
         return $cfg;
     }
+    if (PHP_SAPI === 'cli') {
+        // da riga di comando usa l'indirizzo registrato durante l'ultima visita web
+        return rtrim((string)setting('base_url_seen', 'http://localhost'), '/');
+    }
     $https = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
         || (($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https');
     $host = $_SERVER['HTTP_HOST'] ?? 'localhost';
@@ -65,6 +78,8 @@ function base_path(): string
         $cfg = (string)config('site.base_url', '');
         if ($cfg !== '') {
             $bp = rtrim((string)parse_url($cfg, PHP_URL_PATH), '/');
+        } elseif (PHP_SAPI === 'cli') {
+            $bp = rtrim((string)parse_url((string)setting('base_url_seen', ''), PHP_URL_PATH), '/');
         } else {
             $script = str_replace('\\', '/', $_SERVER['SCRIPT_NAME'] ?? '');
             $bp = rtrim(dirname($script), '/');

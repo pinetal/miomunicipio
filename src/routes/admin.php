@@ -82,6 +82,7 @@ $router->post('/admin/abusi/{id}', function (int $id) {
     if (input('action') === 'hide') {
         match ($f['entity']) {
             'comment' => Database::update('comments', ['hidden' => 1], 'id = ?', [$f['entity_id']]),
+            'argument' => Database::update('arguments', ['hidden' => 1], 'id = ?', [$f['entity_id']]),
             'report' => Database::update('reports', ['status' => 'respinta', 'updated_at' => now()], 'id = ?', [$f['entity_id']]),
             'proposal' => Database::update('proposals', ['status' => 'respinta', 'updated_at' => now()], 'id = ?', [$f['entity_id']]),
             default => null,
@@ -122,6 +123,9 @@ $router->post('/admin/comuni', function () {
         'pec' => input('pec') ?: null,
         'email_foia' => input('email_foia') ?: null,
         'url_trasparenza' => input('url_trasparenza') ?: null,
+        'statuto_rif' => mb_substr(input('statuto_rif'), 0, 200) ?: null,
+        'petizione_firme' => input('petizione_firme') !== '' ? max(0, (int)input('petizione_firme')) : null,
+        'petizione_giorni' => input('petizione_giorni') !== '' ? max(0, (int)input('petizione_giorni')) : null,
         'active' => empty($_POST['active']) ? 0 : 1,
     ];
     foreach (['email_segnalazioni', 'pec', 'email_foia'] as $k) {
@@ -165,7 +169,8 @@ $router->post('/admin/comuni/importa', function () {
     $head = array_map(fn($h) => strtolower(trim($h)), str_getcsv(array_shift($lines) ?? '', $sep));
     $map = ['nome' => 'name', 'name' => 'name', 'comune' => 'name', 'provincia' => 'provincia',
         'email_segnalazioni' => 'email_segnalazioni', 'email' => 'email_segnalazioni', 'pec' => 'pec',
-        'email_foia' => 'email_foia', 'url_trasparenza' => 'url_trasparenza'];
+        'email_foia' => 'email_foia', 'url_trasparenza' => 'url_trasparenza', 'statuto_rif' => 'statuto_rif',
+        'petizione_firme' => 'petizione_firme', 'petizione_giorni' => 'petizione_giorni'];
     $added = $updated = 0;
     foreach ($lines as $line) {
         if (trim($line) === '') {
@@ -185,6 +190,11 @@ $router->post('/admin/comuni/importa', function () {
         foreach (['email_segnalazioni', 'pec', 'email_foia'] as $k) {
             if (!empty($row[$k]) && !filter_var($row[$k], FILTER_VALIDATE_EMAIL)) {
                 $row[$k] = null;
+            }
+        }
+        foreach (['petizione_firme', 'petizione_giorni'] as $k) {
+            if (isset($row[$k])) {
+                $row[$k] = max(0, (int)$row[$k]);
             }
         }
         if (isset($row['provincia'])) {

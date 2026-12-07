@@ -81,6 +81,25 @@ return [
         'model' => 'claude-sonnet-5-5',
     ],
 
+    // Invio delle richieste FOIA dalla piattaforma e raccolta automatica delle risposte.
+    // Serve una casella di posta dedicata (es. foia@tuodominio.it) leggibile via IMAP.
+    // Lascia vuoto 'address' per disattivare: i cittadini invieranno le richieste da soli.
+    'foia_mailbox' => [
+        'address' => '',
+        // true se la casella accetta indirizzi del tipo foia+codice@dominio (plus addressing)
+        'plus_addressing' => false,
+        'imap_host' => '',
+        'imap_port' => 993,
+        'imap_ssl'  => true,
+        'imap_user' => '',
+        'imap_pass' => '',
+        'imap_folder' => 'INBOX',
+    ],
+
+    // Chiave per avviare le attività periodiche via web (https://sito/cron?key=...),
+    // se l'hosting non permette di eseguire bin/cron.php. Vuota = solo da riga di comando.
+    'cron_key' => '',
+
     // Dimensione massima delle foto caricate, in MB
     'upload_max_mb' => 8,
 ];

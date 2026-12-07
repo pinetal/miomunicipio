@@ -19,6 +19,18 @@
     </div>
   </div>
 
+  <?php if (!empty($batches)): ?>
+  <h2>Richieste a più Comuni</h2>
+  <ul class="list">
+    <?php foreach ($batches as $b): ?>
+    <li><a class="list-item" href="<?= e(url('foia/campagne/' . $b['id'])) ?>">
+      <span class="list-icon" aria-hidden="true">📨</span>
+      <span class="list-body"><strong><?= e($b['subject']) ?></strong><span class="muted"><?= (int)$b['n'] ?> Comuni · <?= (int)$b['ok'] ?> hanno fornito i dati · dal <?= e(fmt_date($b['created_at'])) ?></span></span>
+    </a></li>
+    <?php endforeach; ?>
+  </ul>
+  <?php endif; ?>
+
   <div class="section-head">
     <h2>Registro pubblico delle richieste</h2>
     <form method="get" class="filters inline-filters">

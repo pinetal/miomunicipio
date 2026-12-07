@@ -5,7 +5,7 @@
     <article class="detail-main">
       <div class="card-top"><span class="muted">Comune di <?= e($p['comune']) ?></span><?= badge(proposal_statuses(), $p['status']) ?></div>
       <h1><?= e($p['title']) ?></h1>
-      <p class="muted">Proposta da <?= e(public_name($p['user_name'])) ?> il <?= e(fmt_date($p['created_at'])) ?></p>
+      <p class="muted"><?= $p['kind'] === 'petizione' ? 'Promossa da' : 'Proposta da' ?> <?= e(public_name($p['user_name'])) ?> il <?= e(fmt_date($p['created_at'])) ?></p>
       <p class="lead"><?= e($p['summary']) ?></p>
       <div class="prose"><?= nl2p($p['body']) ?></div>
 
@@ -17,19 +17,40 @@
       </section>
       <?php endif; ?>
 
+      <?php if (!in_array($p['status'], ['moderazione', 'respinta'], true)) partial('arguments', ['args' => $args, 'p' => $p]); ?>
+
       <?php if (!in_array($p['status'], ['moderazione', 'respinta'], true)) partial('comments', ['comments' => $comments, 'base' => 'proposte/' . $p['id']]); ?>
     </article>
 
     <aside class="detail-side">
       <div class="card">
-        <p class="big-number"><?= (int)$supports ?> <span>sostegni su <?= (int)$p['threshold'] ?></span></p>
+        <?php $isPet = $p['kind'] === 'petizione'; ?>
+        <?php if ($isPet): ?><p class="small"><span class="badge badge-purple">Petizione formale</span> ai sensi dell'<?= e($p['statuto_rif']) ?></p><?php endif; ?>
+        <p class="big-number"><?= (int)$supports ?> <span><?= $isPet ? 'firme' : 'sostegni' ?> su <?= (int)$p['threshold'] ?></span></p>
         <div class="progress"><span style="width: <?= $pct ?>%"></span></div>
-        <?php if ($p['status'] === 'raccolta'): ?>
+        <?php if ($isPet && $p['status'] === 'raccolta' && !$supported): ?>
+          <?php if (user() && user()['verified_at']): ?>
+          <form method="post" action="<?= e(url('proposte/' . $p['id'] . '/sostieni')) ?>" class="stack" id="firma"><?= csrf_field() ?>
+            <label class="check"><input type="checkbox" name="firma" value="1" required>
+              <span>Firmo la petizione e acconsento all'inserimento del mio <strong>nome e cognome</strong> nell'elenco consegnato al Comune (sul sito resta visibile solo il numero delle firme).</span></label>
+            <label class="check"><input type="checkbox" name="resident" value="1"> <span>Dichiaro di risiedere nel Comune di <?= e($p['comune']) ?></span></label>
+            <button class="btn btn-block">Firma la petizione</button>
+          </form>
+          <?php else: ?>
+            <a class="btn btn-block" href="<?= e(url('accedi')) ?>">Accedi per firmare</a>
+          <?php endif; ?>
+        <?php elseif ($p['status'] === 'raccolta'): ?>
           <form method="post" action="<?= e(url('proposte/' . $p['id'] . '/sostieni')) ?>"><?= csrf_field() ?>
             <button class="btn btn-block <?= $supported ? 'btn-ghost' : '' ?>"><?= $supported ? '✓ La sostieni (ritira)' : 'Sostieni questa proposta' ?></button>
           </form>
         <?php elseif ($p['delivered_at']): ?>
           <p class="small">Consegnata al Comune il <?= e(fmt_date($p['delivered_at'])) ?>.</p>
+        <?php endif; ?>
+        <?php if ($p['deadline_at'] && $p['status'] === 'consegnata'): ?>
+          <p class="small <?= $p['deadline_at'] < today() ? 'text-red' : '' ?>">Secondo lo Statuto il Comune deve rispondere entro il <strong><?= e(fmt_date($p['deadline_at'])) ?></strong><?= $p['deadline_at'] < today() ? ': termine scaduto.' : '.' ?></p>
+        <?php endif; ?>
+        <?php if ($isPet && ($mine || is_staff())): ?>
+          <p class="small"><a href="<?= e(url('proposte/' . $p['id'] . '/documento')) ?>" target="_blank">Documento della petizione con l'elenco dei firmatari</a></p>
         <?php endif; ?>
       </div>
 

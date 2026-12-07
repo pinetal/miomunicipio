@@ -7,11 +7,14 @@ declare(strict_types=1);
  */
 final class Mailer
 {
-    public static function send(string $to, string $subject, string $body, ?string $replyTo = null): bool
+    /**
+     * @param array $opts 'from_name' (nome mittente), 'headers' (intestazioni aggiuntive)
+     */
+    public static function send(string $to, string $subject, string $body, ?string $replyTo = null, array $opts = []): bool
     {
         $transport = (string)config('mail.transport', 'log');
         $from = (string)config('mail.from', 'noreply@example.org');
-        $fromName = (string)config('mail.from_name', config('site.name', 'MioMunicipio'));
+        $fromName = (string)($opts['from_name'] ?? config('mail.from_name', config('site.name', 'MioMunicipio')));
         $to = trim($to);
         if (!filter_var($to, FILTER_VALIDATE_EMAIL)) {
             log_event("Email non inviata: destinatario non valido ($to)");
@@ -31,6 +34,9 @@ final class Mailer
         if ($replyTo && filter_var($replyTo, FILTER_VALIDATE_EMAIL)) {
             $headers['Reply-To'] = $replyTo;
         }
+        foreach ($opts['headers'] ?? [] as $k => $v) {
+            $headers[preg_replace('/[^A-Za-z0-9-]/', '', (string)$k)] = str_replace(["\r", "\n"], ' ', (string)$v);
+        }
         $encoded = rtrim(chunk_split(base64_encode($body), 76, "\r\n"));
 
         try {
@@ -43,7 +49,8 @@ final class Mailer
                     $hs = implode("\r\n", array_map(fn($k, $v) => "$k: $v", array_keys($h), $h));
                     return mail($to, $headers['Subject'], $encoded, $hs, '-f' . $from);
                 default:
-                    $line = str_repeat('=', 70) . "\nA: $to\nOggetto: $subject\nData: " . now() . "\n\n$body\n";
+                    $line = str_repeat('=', 70) . "\nA: $to\nDa: $fromName\n" . ($replyTo ? "Rispondi a: $replyTo\n" : '')
+                        . "Oggetto: $subject\nData: " . now() . "\n\n$body\n";
                     file_put_contents(MM_ROOT . '/data/mail.log', $line, FILE_APPEND);
                     return true;
             }

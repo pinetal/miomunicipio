@@ -38,6 +38,8 @@
 
     initMaps();
     initFoia();
+    initPetition();
+    initFoiaMulti();
   });
 
   /* ---------- Mappe ---------- */
@@ -146,6 +148,43 @@
         if (!lat.value) { ev.preventDefault(); alert('Indica il punto sulla mappa.'); picker.scrollIntoView({ behavior: 'smooth' }); }
       });
     }
+  }
+
+  /* ---------- Petizioni formali ---------- */
+
+  function initPetition() {
+    var box = document.querySelector('[data-petition-box]');
+    if (!box) return;
+    var sel = box.closest('form').querySelector('[name=comune_id]');
+    var sync = function () {
+      var o = sel.options[sel.selectedIndex];
+      var rif = o && o.getAttribute('data-statuto');
+      box.hidden = !rif;
+      if (!rif) { box.querySelector('[value=proposta]').checked = true; return; }
+      box.querySelector('[data-petition-rif]').textContent = rif;
+      var f = +o.getAttribute('data-firme'), g = +o.getAttribute('data-giorni');
+      box.querySelector('[data-petition-info]').textContent =
+        (f ? 'Servono ' + f + ' firme. ' : '') + (g ? 'Il Comune deve rispondere entro ' + g + ' giorni dalla consegna.' : '');
+    };
+    sel.addEventListener('change', sync); sync();
+  }
+
+  /* ---------- FOIA multipla ---------- */
+
+  function initFoiaMulti() {
+    var toggle = document.querySelector('[data-foia-multi]');
+    if (!toggle) return;
+    var single = document.querySelector('[data-foia-single]');
+    var multi = document.querySelector('[data-foia-multibox]');
+    var sync = function () {
+      multi.hidden = !toggle.checked;
+      single.hidden = toggle.checked;
+    };
+    toggle.addEventListener('change', sync); sync();
+    var all = document.querySelector('[data-foia-all]');
+    if (all) all.addEventListener('change', function () {
+      multi.querySelectorAll('input[name="comuni[]"]').forEach(function (c) { c.checked = all.checked; });
+    });
   }
 
   /* ---------- Modulo FOIA ---------- */

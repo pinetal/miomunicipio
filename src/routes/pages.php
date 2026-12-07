@@ -29,8 +29,9 @@ function transparency_stats(): array
             FROM foia WHERE comune_id = ?", [$foiaLimit, $id]);
         $p = Database::one("SELECT
                 SUM(CASE WHEN status IN ('consegnata','risposta') THEN 1 ELSE 0 END) AS delivered,
-                SUM(CASE WHEN status = 'risposta' THEN 1 ELSE 0 END) AS answered
-            FROM proposals WHERE comune_id = ?", [$id]);
+                SUM(CASE WHEN status = 'risposta' THEN 1 ELSE 0 END) AS answered,
+                SUM(CASE WHEN status = 'consegnata' AND deadline_at IS NOT NULL AND deadline_at < ? THEN 1 ELSE 0 END) AS overdue
+            FROM proposals WHERE comune_id = ?", [today(), $id]);
         $rows[] = ['comune' => $c] + [
             'r' => ['avg_days' => $r['avg_days'] === null ? null : (float)$r['avg_days']]
                 + array_map(fn($v) => (int)$v, array_diff_key($r, ['avg_days' => 1])),

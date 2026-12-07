@@ -49,6 +49,10 @@
           $c = Database::one('SELECT * FROM comments WHERE id = ?', [$f['entity_id']]);
           $link = $c ? url(($c['entity'] === 'report' ? 'segnalazioni/' : 'proposte/') . $c['entity_id']) . '#commenti' : '#';
           $what = 'Commento: «' . excerpt($c['body'] ?? '', 200) . '»';
+      } elseif ($f['entity'] === 'argument') {
+          $a = Database::one('SELECT * FROM arguments WHERE id = ?', [$f['entity_id']]);
+          $link = $a ? url('proposte/' . $a['proposal_id']) . '#arg-' . $a['id'] : '#';
+          $what = 'Argomento: «' . excerpt($a['body'] ?? '', 200) . '»';
       } else {
           $link = url(($f['entity'] === 'report' ? 'segnalazioni/' : 'proposte/') . $f['entity_id']);
           $what = ($f['entity'] === 'report' ? 'Segnalazione' : 'Proposta') . ' n. ' . $f['entity_id'];

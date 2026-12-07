@@ -2,7 +2,7 @@
 declare(strict_types=1);
 
 define('MM_ROOT', dirname(__DIR__));
-define('MM_VERSION', '0.1.0');
+define('MM_VERSION', '0.2.0');
 
 $cfgFile = MM_ROOT . '/config/config.php';
 $GLOBALS['MM_CONFIG'] = require (is_file($cfgFile) ? $cfgFile : MM_ROOT . '/config/config.sample.php');
@@ -13,6 +13,7 @@ require MM_ROOT . '/src/Mailer.php';
 require MM_ROOT . '/src/Router.php';
 require MM_ROOT . '/src/Ai.php';
 require MM_ROOT . '/src/notify.php';
+require MM_ROOT . '/src/Inbox.php';
 
 date_default_timezone_set((string)config('site.timezone', 'Europe/Rome'));
 mb_internal_encoding('UTF-8');
@@ -43,3 +44,10 @@ if (PHP_SAPI !== 'cli') {
 }
 
 Database::connect(config('db'));
+
+// Ricorda l'indirizzo pubblico del sito per i link nelle email inviate da bin/cron.php
+// (solo durante le visite di un amministratore, per non fidarsi di intestazioni Host arbitrarie)
+if (PHP_SAPI !== 'cli' && (string)config('site.base_url', '') === '' && is_role('admin')
+    && setting('base_url_seen') !== base_url()) {
+    set_setting('base_url_seen', base_url());
+}

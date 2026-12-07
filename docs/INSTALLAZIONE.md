@@ -70,7 +70,13 @@ Le tabelle vengono create automaticamente alla prima visita.
 
 ## 4. Primo avvio
 
-Apri il sito: compare la pagina **Configurazione iniziale**, dove crei l'account amministratore (e, se vuoi, il primo Comune). La pagina si disattiva da sola dopo la creazione dell'amministratore.
+Prima di caricare i file su un server pubblico, imposta in `config/config.php` una **chiave di installazione** (`site.setup_key`) lunga e casuale: senza, chiunque arrivi per primo sul sito potrebbe creare l'account amministratore.
+
+Apri il sito: compare la pagina **Configurazione iniziale**, dove inserisci la chiave e crei l'account amministratore (e, se vuoi, il primo Comune). La pagina si disattiva da sola dopo la creazione dell'amministratore.
+
+Se all'hosting manca qualcosa (versione di PHP, estensioni, permessi di scrittura), al posto del sito compare l'elenco dei requisiti mancanti.
+
+Nota: alcuni hosting tengono in memoria i file PHP per qualche secondo, quindi dopo una modifica a `config/config.php` può servire un attimo prima che abbia effetto.
 
 ## 5. Comuni
 

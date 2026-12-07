@@ -30,6 +30,12 @@ $router->post('/configurazione', function () {
     if ((int)Database::value("SELECT COUNT(*) FROM users WHERE role = 'admin'") > 0) {
         redirect('');
     }
+    $key = (string)config('site.setup_key', '');
+    if ($key !== '' && !hash_equals($key, input('setup_key'))) {
+        keep_old();
+        flash('error', 'Chiave di installazione non corretta. La trovi in config/config.php, alla voce setup_key.');
+        redirect('configurazione');
+    }
     $name = input('name');
     $email = mb_strtolower(input('email'));
     $pw = $_POST['password'] ?? '';

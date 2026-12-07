@@ -6,6 +6,10 @@
   <?php endif; ?>
   <form method="post" action="<?= e(url('configurazione')) ?>" class="card stack">
     <?= csrf_field() ?>
+    <?php if ((string)config('site.setup_key', '') !== ''): ?>
+    <label>Chiave di installazione<input type="password" name="setup_key" required autocomplete="off">
+      <small class="muted">È la voce <code>setup_key</code> in <code>config/config.php</code>.</small></label>
+    <?php endif; ?>
     <label>Nome e cognome<input type="text" name="name" required value="<?= e(old('name')) ?>"></label>
     <label>Email<input type="email" name="email" required value="<?= e(old('email')) ?>"></label>
     <label>Password<input type="password" name="password" required minlength="10" autocomplete="new-password">

@@ -1,6 +1,5 @@
 # Usato solo se la cartella principale del sito (document root) è questa cartella
 # e non la sottocartella public/. In quel caso inoltra tutto a public/.
-Options -Indexes
 <IfModule mod_rewrite.c>
     RewriteEngine On
     RewriteRule ^(config|data|src|templates|bin|docs|tests)(/|$) - [F,L]

@@ -433,6 +433,24 @@ function log_event(string $msg): void
  * (eliminando così i metadati EXIF, compresa la posizione GPS dello scatto).
  * Restituisce il nome del file oppure null se non è stato caricato nulla.
  */
+/** Crea una cartella dei caricamenti impedendo l'elenco dei file. */
+function upload_dir(string $sub): string
+{
+    $base = MM_ROOT . '/public/uploads';
+    $dir = $base . '/' . $sub;
+    if (!is_dir($dir)) {
+        mkdir($dir, 0775, true);
+    }
+    $d = $dir;
+    while (strlen($d) > strlen($base)) {
+        if (!is_file($d . '/index.html')) {
+            @file_put_contents($d . '/index.html', '');
+        }
+        $d = dirname($d);
+    }
+    return $dir;
+}
+
 function save_photo(string $field): ?string
 {
     if (empty($_FILES[$field]) || $_FILES[$field]['error'] === UPLOAD_ERR_NO_FILE) {
@@ -473,10 +491,7 @@ function save_photo(string $field): ?string
     imagefill($dst, 0, 0, imagecolorallocate($dst, 255, 255, 255));
     imagecopyresampled($dst, $src, 0, 0, 0, 0, $nw, $nh, $w, $h);
     $sub = date('Y/m');
-    $dir = MM_ROOT . '/public/uploads/' . $sub;
-    if (!is_dir($dir)) {
-        mkdir($dir, 0775, true);
-    }
+    upload_dir($sub);
     $name = $sub . '/' . bin2hex(random_bytes(12)) . '.jpg';
     imagejpeg($dst, MM_ROOT . '/public/uploads/' . $name, 82);
     imagedestroy($src);
@@ -500,10 +515,7 @@ function save_document(string $field): ?string
     $head = (string)file_get_contents($f['tmp_name'], false, null, 0, 5);
     if ($head === '%PDF-') {
         $sub = 'documenti/' . date('Y/m');
-        $dir = MM_ROOT . '/public/uploads/' . $sub;
-        if (!is_dir($dir)) {
-            mkdir($dir, 0775, true);
-        }
+        upload_dir($sub);
         $name = $sub . '/' . bin2hex(random_bytes(12)) . '.pdf';
         move_uploaded_file($f['tmp_name'], MM_ROOT . '/public/uploads/' . $name);
         return $name;

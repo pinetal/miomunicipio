@@ -22,6 +22,9 @@ return [
         'source_url'  => 'https://github.com/pinetal/miomunicipio',
         // Mostra gli errori PHP (solo in sviluppo!)
         'debug'       => false,
+        // Chiave richiesta per creare il primo amministratore (protegge il primo avvio
+        // su un server pubblico). Scegli una parola lunga e casuale; vuota = nessun controllo.
+        'setup_key'   => '',
     ],
 
     // Database: 'sqlite' (nessuna configurazione) oppure 'mysql'

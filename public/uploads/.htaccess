@@ -1,6 +1,5 @@
 # Nessuno script deve essere eseguito nella cartella dei caricamenti
-Options -Indexes -ExecCGI
-<FilesMatch "\.(php|phtml|phar|php\d|pl|py|cgi|sh|html?)$">
+<FilesMatch "\.(php|phtml|phar|php\d|pl|py|cgi|sh|s?html?|svg)$">
     Require all denied
 </FilesMatch>
 <IfModule mod_php.c>
